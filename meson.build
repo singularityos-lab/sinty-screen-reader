@@ -18,4 +18,4 @@ endif
 
 install_data('packaging/dev.sinty.screen-reader.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0/schemas')
 import('gnome').post_install(glib_compile_schemas: true)
-import('i18n').gettext('sinty-screen-reader', args: ['--from-code=UTF-8'])
+subdir('po')
