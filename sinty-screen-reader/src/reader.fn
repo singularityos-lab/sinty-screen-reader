@@ -8,9 +8,8 @@ import texts
 
 /// Follows the focus and the text of every program and speaks what changes.
 struct Reader {
-    session own Link
     access own Link
-    voice Voice
+    voice own Voice
     focus Object
     role u32
     window Object
@@ -22,7 +21,7 @@ struct Reader {
     typed i32
 
     fn Run(&self) i32 {
-        self.voice.Follow(&self.session, reading.Say("Screen reader on"))
+        self.voice.Follow(reading.Say("Screen reader on"))
         self.SayWindow()
         while true {
             if !self.drain() {
@@ -33,7 +32,7 @@ struct Reader {
         0
     }
 
-    fn say(&self, sentence String) void { self.voice.Say(&self.session, sentence) }
+    fn say(&self, sentence String) void { self.voice.Say(sentence) }
 
     fn drain(&self) bool {
         var some = false
@@ -48,12 +47,12 @@ struct Reader {
             None: {}
         }
         while true {
-            const call = self.session.Take() else { break }
+            const call = self.voice.Session.Take() else { break }
             some = true
             if call.IsCall() { self.Obey(call) }
         }
         if some || self.access.Waiting() return true
-        const wake = self.session.bus.Idle(-1)
+        const wake = self.voice.Session.bus.Idle(-1)
         !wake.Ended
     }
 
@@ -78,7 +77,7 @@ struct Reader {
         }
         if event.Member == "Announcement" {
             const said = values.Child(3).Child(0)
-            if said.Is("s") { self.voice.Follow(&self.session, said.Text()) }
+            if said.Is("s") { self.voice.Follow(said.Text()) }
             return
         }
         if event.Member == "ActiveDescendantChanged" {
@@ -140,7 +139,7 @@ struct Reader {
         self.window = window.Copy()
         const title = self.titleOf(window)
         self.say(title)
-        self.voice.Follow(&self.session, sentence)
+        self.voice.Follow(sentence)
     }
 
     /// Reads a state of the focused control that changed.
@@ -161,17 +160,17 @@ struct Reader {
         if !text.StartsWith(detail, "insert") {
             self.typed = start
             self.caret = start
-            if length == 1 && !reading.IsSecret(self.role) { self.voice.SayCharacter(&self.session, changed) }
+            if length == 1 && !reading.IsSecret(self.role) { self.voice.SayCharacter(changed) }
             return
         }
         self.typed = start + length
         self.caret = start + length
         if reading.IsSecret(self.role) {
-            if self.voice.EchoesCharacters() { self.voice.SayCharacter(&self.session, "*") }
+            if self.voice.EchoesCharacters() { self.voice.SayCharacter("*") }
             return
         }
         if length > 1 {
-            if self.role == 60 { self.voice.Follow(&self.session, texts.Trim(changed)) }
+            if self.role == 60 { self.voice.Follow(texts.Trim(changed)) }
             return
         }
         if self.voice.EchoesWords() && reading.EndsWord(changed) {
@@ -183,7 +182,7 @@ struct Reader {
                 return
             }
         }
-        if self.voice.EchoesCharacters() { self.voice.SayCharacter(&self.session, changed) }
+        if self.voice.EchoesCharacters() { self.voice.SayCharacter(changed) }
     }
 
     /// Reads the character, the word or the line the caret moved to.
@@ -208,7 +207,7 @@ struct Reader {
         if step == 1 || step == -1 {
             const found = textAt(&self.access, object, offset, 0)
             const character = text.Copy(found.Text)
-            self.voice.SayCharacter(&self.session, character)
+            self.voice.SayCharacter(character)
             return
         }
         const word = texts.Trim(textAt(&self.access, object, offset, 1).Text)
@@ -221,7 +220,7 @@ struct Reader {
         if window.IsNothing() return
         self.window = window.Copy()
         const title = self.titleOf(window)
-        self.voice.Follow(&self.session, title)
+        self.voice.Follow(title)
     }
 
     fn activeWindow(&self) Object {
@@ -248,14 +247,14 @@ struct Reader {
     fn Obey(&self, call dbus.Message) void {
         if call.Path != "/dev/sinty/ScreenReader1" || call.Interface != "dev.sinty.ScreenReader1" {
             // FCS4001: a caller that is gone needs no answer.
-            discard self.session.Send(dbus.NewFailure(call, "org.freedesktop.DBus.Error.UnknownMethod", "No such method"))
+            discard self.voice.Session.Send(dbus.NewFailure(call, "org.freedesktop.DBus.Error.UnknownMethod", "No such method"))
             return
         }
         // FCS4001: a caller that is gone needs no answer.
-        discard self.session.Send(dbus.NewReturn(call))
-        if call.Member == "Stop" { self.voice.Stop(&self.session) }
+        discard self.voice.Session.Send(dbus.NewReturn(call))
+        if call.Member == "Stop" { self.voice.Stop() }
         if call.Member == "SayWindow" {
-            self.voice.Stop(&self.session)
+            self.voice.Stop()
             self.SayWindow()
         }
         if call.Member == "SayFocus" && !self.focus.IsNothing() {

@@ -61,10 +61,10 @@ fn main(args [String]) i32 {
     setStatus(&session, "ScreenReaderEnabled", true)
     follow(&access)
     var reader = own Reader {
-        session = $session access = $access voice = NewVoice() focus = NoObject() role = 0 window = NoObject()
+        access = $access voice = NewVoice($session) focus = NoObject() role = 0 window = NoObject()
         pending = .None caret = 0 line = -1 typed = -1
     }
     const code = reader.Run()
-    setStatus(&reader.session, "ScreenReaderEnabled", false)
+    setStatus(&reader.voice.Session, "ScreenReaderEnabled", false)
     code
 }
