@@ -1,0 +1,273 @@
+package main
+
+import dbus
+import gvariant
+import sinty.screenreader as reading
+import std.text
+import texts
+
+/// Follows the focus and the text of every program and speaks what changes.
+struct Reader {
+    session own Link
+    access own Link
+    voice Voice
+    focus Object
+    role u32
+    window Object
+    /// Holds the control that received the focus last, until every waiting event has been read.
+    pending Option<Object>
+    caret i32
+    line i32
+    /// Holds where typing left the caret, so that its move is not read again.
+    typed i32
+
+    fn Run(&self) i32 {
+        self.voice.Follow(&self.session, reading.Say("Screen reader on"))
+        self.SayWindow()
+        while true {
+            if !self.drain() {
+                self.say(reading.Say("Screen reader off"))
+                return 0
+            }
+        }
+        0
+    }
+
+    fn say(&self, sentence String) void { self.voice.Say(&self.session, sentence) }
+
+    fn drain(&self) bool {
+        var some = false
+        while true {
+            const event = self.access.Take() else { break }
+            some = true
+            self.Hear(event)
+        }
+        const moved = replace self.pending with .None
+        match moved {
+            Some(object): self.Focus(object)
+            None: {}
+        }
+        while true {
+            const call = self.session.Take() else { break }
+            some = true
+            if call.IsCall() { self.Obey(call) }
+        }
+        if some || self.access.Waiting() return true
+        const wake = self.session.bus.Idle(-1)
+        !wake.Ended
+    }
+
+    fn Hear(&self, event dbus.Message) void {
+        if !event.IsSignal() return
+        const object = Object { Bus = text.Copy(event.Sender) Path = text.Copy(event.Path) }
+        const values = Arguments(event) else { return }
+        if values.Len() < 4 return
+        const detail = values.Child(0).Text()
+        const first = match i32.From(values.Child(1).Signed()) { Ok(value): value Err(_): 0 }
+        if event.Interface == "org.a11y.atspi.Event.Window" {
+            if event.Member == "Activate" { self.Enter(object) }
+            return
+        }
+        if event.Member == "StateChanged" {
+            if detail == "focused" {
+                if first == 1 { self.pending = .Some(object.Copy()) }
+                return
+            }
+            if self.focus.Is(object) { self.Changed(detail) }
+            return
+        }
+        if event.Member == "Announcement" {
+            const said = values.Child(3).Child(0)
+            if said.Is("s") { self.voice.Follow(&self.session, said.Text()) }
+            return
+        }
+        if event.Member == "ActiveDescendantChanged" {
+            const child = values.Child(3).Child(0)
+            if child.Is("(so)") {
+                self.pending = .Some(Object { Bus = child.Child(0).Text() Path = child.Child(1).Text() })
+            }
+            return
+        }
+        if !self.focus.Is(object) return
+        if event.Member == "PropertyChange" {
+            const shown = if detail == "accessible-value" { ScaleOf(&self.access, object) } else { textProperty(&self.access, object, "Name") }
+            self.say(shown)
+            return
+        }
+        if event.Member == "TextChanged" {
+            self.Typed(detail, first, values)
+            return
+        }
+        if event.Member == "TextCaretMoved" { self.Moved(first) }
+    }
+
+    /// Reads a window that came to the front.
+    fn Enter(&self, window Object) void {
+        if self.window.Is(window) return
+        self.window = window.Copy()
+        self.focus = NoObject()
+        const title = self.titleOf(window)
+        self.say(title)
+    }
+
+    fn titleOf(&self, window Object) String {
+        const name = textProperty(&self.access, window, "Name")
+        const role = reading.RoleName(RoleOf(&self.access, window))
+        if name == "" return role
+        if role == "" return name
+        name + ", " + role
+    }
+
+    /// Reads the control that received the focus.
+    fn Focus(&self, object Object) void {
+        if self.focus.Is(object) return
+        self.focus = object.Copy()
+        const verbosity = self.voice.Verbosity()
+        const control = Inspect(&self.access, object, verbosity)
+        self.role = control.Role
+        self.typed = -1
+        if reading.IsEntry(control.Role) && !reading.IsSecret(control.Role) {
+            const caret = CaretOf(&self.access, object)
+            self.caret = caret
+            self.line = LineAt(&self.access, object, caret).Start
+        }
+        const window = WindowOf(&self.access, object)
+        const sentence = reading.Describe(control, verbosity)
+        if window.Is(self.window) {
+            self.say(sentence)
+            return
+        }
+        self.window = window.Copy()
+        const title = self.titleOf(window)
+        self.say(title)
+        self.voice.Follow(&self.session, sentence)
+    }
+
+    /// Reads a state of the focused control that changed.
+    fn Changed(&self, detail String) void {
+        const followed = detail == "checked" || detail == "pressed" || detail == "expanded" || detail == "indeterminate"
+        if !followed return
+        const object = self.focus.Copy()
+        const states = StatesOf(&self.access, object)
+        const name = reading.StateName(self.role, states)
+        self.say(name)
+    }
+
+    /// Echoes what is typed and reads what a terminal prints.
+    fn Typed(&self, detail String, start i32, values gvariant.Variant) void {
+        const length = match i32.From(values.Child(2).Signed()) { Ok(value): value Err(_): 0 }
+        const held = values.Child(3).Child(0)
+        const changed = if held.Is("s") { held.Text() } else { "" }
+        if !text.StartsWith(detail, "insert") {
+            self.typed = start
+            self.caret = start
+            if length == 1 && !reading.IsSecret(self.role) { self.voice.SayCharacter(&self.session, changed) }
+            return
+        }
+        self.typed = start + length
+        self.caret = start + length
+        if reading.IsSecret(self.role) {
+            if self.voice.EchoesCharacters() { self.voice.SayCharacter(&self.session, "*") }
+            return
+        }
+        if length > 1 {
+            if self.role == 60 { self.voice.Follow(&self.session, texts.Trim(changed)) }
+            return
+        }
+        if self.voice.EchoesWords() && reading.EndsWord(changed) {
+            const object = self.focus.Copy()
+            const line = LineAt(&self.access, object, start)
+            const word = reading.LastWord(TextBetween(&self.access, object, line.Start, start))
+            if word != "" {
+                self.say(word)
+                return
+            }
+        }
+        if self.voice.EchoesCharacters() { self.voice.SayCharacter(&self.session, changed) }
+    }
+
+    /// Reads the character, the word or the line the caret moved to.
+    fn Moved(&self, offset i32) void {
+        if reading.IsSecret(self.role) return
+        if offset == self.typed {
+            self.typed = -1
+            self.caret = offset
+            return
+        }
+        const before = self.caret
+        self.caret = offset
+        const object = self.focus.Copy()
+        const line = LineAt(&self.access, object, offset)
+        if line.Start != self.line {
+            self.line = line.Start
+            const content = texts.Trim(line.Text)
+            self.say(if content == "" { reading.Say("blank") } else { content })
+            return
+        }
+        const step = offset - before
+        if step == 1 || step == -1 {
+            const found = textAt(&self.access, object, offset, 0)
+            const character = text.Copy(found.Text)
+            self.voice.SayCharacter(&self.session, character)
+            return
+        }
+        const word = texts.Trim(textAt(&self.access, object, offset, 1).Text)
+        self.say(word)
+    }
+
+    /// Reads the window in front.
+    fn SayWindow(&self) void {
+        const window = if self.window.IsNothing() { self.activeWindow() } else { self.window.Copy() }
+        if window.IsNothing() return
+        self.window = window.Copy()
+        const title = self.titleOf(window)
+        self.voice.Follow(&self.session, title)
+    }
+
+    fn activeWindow(&self) Object {
+        const desktop = Object { Bus = "org.a11y.atspi.Registry" Path = "/org/a11y/atspi/accessible/root" }
+        const programs = ask(&self.access, desktop, accessible(), "GetChildren", gvariant.Unit()) else { return NoObject() }
+        if !programs.Is("(a(so))") return NoObject()
+        var at u64 = 0
+        while at < programs.Child(0).Len() {
+            const windows = ask(&self.access, objectAt(programs.Child(0), at), accessible(), "GetChildren", gvariant.Unit())
+            at += 1
+            const found = windows else { continue }
+            if !found.Is("(a(so))") continue
+            var index u64 = 0
+            while index < found.Child(0).Len() {
+                const window = objectAt(found.Child(0), index)
+                index += 1
+                if StatesOf(&self.access, window).Has(1) return window
+            }
+        }
+        NoObject()
+    }
+
+    /// Carries out a command another program sent.
+    fn Obey(&self, call dbus.Message) void {
+        if call.Path != "/dev/sinty/ScreenReader1" || call.Interface != "dev.sinty.ScreenReader1" {
+            // FCS4001: a caller that is gone needs no answer.
+            discard self.session.Send(dbus.NewFailure(call, "org.freedesktop.DBus.Error.UnknownMethod", "No such method"))
+            return
+        }
+        // FCS4001: a caller that is gone needs no answer.
+        discard self.session.Send(dbus.NewReturn(call))
+        if call.Member == "Stop" { self.voice.Stop(&self.session) }
+        if call.Member == "SayWindow" {
+            self.voice.Stop(&self.session)
+            self.SayWindow()
+        }
+        if call.Member == "SayFocus" && !self.focus.IsNothing() {
+            const object = self.focus.Copy()
+            const control = Inspect(&self.access, object, .Verbose)
+            self.say(reading.Describe(control, .Verbose))
+        }
+        if call.Member == "SayLine" && !self.focus.IsNothing() && !reading.IsSecret(self.role) {
+            const object = self.focus.Copy()
+            const caret = self.caret
+            const line = LineAt(&self.access, object, caret)
+            self.say(texts.Trim(line.Text))
+        }
+    }
+}

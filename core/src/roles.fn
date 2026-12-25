@@ -1,0 +1,74 @@
+package sinty.screenreader
+
+import sinty.i18n
+
+/// Returns the translation domain of the screen reader.
+fn Domain() String { "sinty-screen-reader" }
+
+fn tr(message String) String { i18n.TrIn(Domain(), message) }
+
+/// Returns what an accessibility role is called when it is spoken, or nothing for a role that only
+/// arranges other controls.
+fn RoleName(role u32) String {
+    if role == 2 return tr("alert")
+    if role == 5 return tr("calendar")
+    if role == 7 return tr("check box")
+    if role == 8 return tr("check menu item")
+    if role == 9 return tr("color chooser")
+    if role == 10 return tr("column header")
+    if role == 11 return tr("combo box")
+    if role == 12 return tr("date editor")
+    if role == 15 return tr("dial")
+    if role == 16 return tr("dialog")
+    if role == 19 return tr("file chooser")
+    if role == 23 return tr("window")
+    if role == 26 return tr("icon")
+    if role == 27 return tr("image")
+    if role == 31 return tr("list")
+    if role == 33 return tr("menu")
+    if role == 34 return tr("menu bar")
+    if role == 35 return tr("menu item")
+    if role == 37 return tr("tab")
+    if role == 38 return tr("tab list")
+    if role == 40 return tr("password")
+    if role == 42 return tr("progress bar")
+    if role == 43 return tr("button")
+    if role == 44 return tr("radio button")
+    if role == 45 return tr("radio menu item")
+    if role == 47 return tr("row header")
+    if role == 51 return tr("slider")
+    if role == 52 return tr("spin button")
+    if role == 55 return tr("table")
+    if role == 60 return tr("terminal")
+    if role == 62 return tr("toggle button")
+    if role == 63 return tr("tool bar")
+    if role == 64 return tr("tool tip")
+    if role == 65 return tr("tree")
+    if role == 69 return tr("window")
+    if role == 61 || role == 79 return tr("text")
+    if role == 83 return tr("heading")
+    if role == 88 return tr("link")
+    if role == 91 return tr("tree item")
+    if role == 101 return tr("notification")
+    if role == 103 return tr("level bar")
+    if role == 129 return tr("menu button")
+    if role == 130 return tr("switch")
+    ""
+}
+
+/// Reports whether a role holds text the user edits.
+fn IsEntry(role u32) bool { role == 40 || role == 52 || role == 60 || role == 61 || role == 79 }
+
+/// Reports whether a role holds text that must never be read aloud.
+fn IsSecret(role u32) bool { role == 40 }
+
+/// Reports whether a role is one of many alike, so that its position helps.
+fn IsItem(role u32) bool {
+    role == 8 || role == 32 || role == 35 || role == 37 || role == 44 || role == 45 || role == 91
+}
+
+/// Reports whether a role shows a number on a scale.
+fn IsScale(role u32) bool { role == 15 || role == 42 || role == 48 || role == 51 || role == 103 }
+
+/// Translates a sentence of the reader.
+fn Say(message String) String { tr(message) }

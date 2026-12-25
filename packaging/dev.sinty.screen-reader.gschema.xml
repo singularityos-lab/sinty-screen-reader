@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="dev.sinty.screen-reader" path="/dev/sinty/screen-reader/">
+    <key name="verbosity" type="s">
+      <choices>
+        <choice value="brief"/>
+        <choice value="verbose"/>
+      </choices>
+      <default>'verbose'</default>
+      <summary>Detail level</summary>
+      <description>How much is said about a control. The detailed level adds its position and description.</description>
+    </key>
+    <key name="punctuation" type="s">
+      <choices>
+        <choice value="all"/>
+        <choice value="most"/>
+        <choice value="some"/>
+        <choice value="none"/>
+      </choices>
+      <default>'some'</default>
+      <summary>Punctuation</summary>
+      <description>Which symbols inside a sentence are spoken by name.</description>
+    </key>
+    <key name="character-echo" type="b">
+      <default>true</default>
+      <summary>Character echo</summary>
+      <description>Say each character as it is typed.</description>
+    </key>
+    <key name="word-echo" type="b">
+      <default>false</default>
+      <summary>Word echo</summary>
+      <description>Say each word when it is finished.</description>
+    </key>
+  </schema>
+</schemalist>

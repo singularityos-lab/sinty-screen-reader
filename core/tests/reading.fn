@@ -1,0 +1,61 @@
+package sinty.screenreader
+
+import std.text
+
+fn control(name String, role u32, low u32) Control {
+    Control {
+        Name = text.Copy(name) Description = "" Role = role States = States { Low = low High = 0 }
+        Content = "" Position = 0 Siblings = 0
+    }
+}
+
+fn sensitive() u32 { 16777216 }
+
+test "controls are described with name, role and state" {
+    expect(Describe(control("Save", 43, sensitive()), .Verbose) == "Save, button")
+    expect(Describe(control("Dark Mode", 130, sensitive() + 16), .Brief) == "Dark Mode, switch, on")
+    expect(Describe(control("Dark Mode", 130, sensitive()), .Brief) == "Dark Mode, switch, off")
+    expect(Describe(control("Wrap", 7, sensitive()), .Brief) == "Wrap, check box, not checked")
+    expect(Describe(control("Save", 43, 0), .Brief) == "Save, button, unavailable")
+    expect(Describe(control("Row", 32, sensitive() + 512), .Brief) == "Row, collapsed")
+}
+
+test "a detailed description adds position and hint" {
+    var item = control("Wi-Fi", 32, sensitive())
+    item.Position = 2
+    item.Siblings = 14
+    item.Description = "Connected"
+    expect(Describe(item, .Verbose) == "Wi-Fi, 2 of 14, Connected")
+    expect(Describe(item, .Brief) == "Wi-Fi")
+}
+
+test "scales are read as a percentage" {
+    expect(Percent(0.4, 0.0, 1.0) == "40 percent")
+    expect(Percent(5.0, 0.0, 10.0) == "50 percent")
+    expect(Percent(-3.0, 0.0, 10.0) == "0 percent")
+    expect(Percent(1.0, 1.0, 1.0) == "")
+}
+
+test "characters have names" {
+    expect(CharacterName(" ") == "space" && CharacterName("@") == "at")
+    expect(CharacterName("a") == "a" && CharacterName("A") == "capital A")
+    expect(CharacterName("è") == "è")
+}
+
+test "symbols follow the punctuation level" {
+    expect(Spell("a/b, c", .None) == "a/b, c")
+    expect(Spell("a/b, c", .Some) == "a slash b, c")
+    expect(Spell("f(x)", .Some) == "f(x)")
+    expect(Spell("f(x)", .Most) == "f left parenthesis x right parenthesis ")
+    expect(Spell("Hi.", .All) == "Hi dot ")
+}
+
+test "the word just typed is found" {
+    expect(LastWord("one two ") == "two" && LastWord("one") == "one" && LastWord("  ") == "")
+    expect(EndsWord("a ") && EndsWord(",") && !EndsWord("a") && !EndsWord(""))
+}
+
+test "states are read from both words" {
+    const states = States { Low = 16 High = 2 }
+    expect(states.Checked() && states.Required() && !states.Mixed())
+}

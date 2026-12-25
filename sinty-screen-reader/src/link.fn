@@ -1,0 +1,108 @@
+package main
+
+import busservice
+import dbus
+import gvariant
+import std.collections
+import std.time
+
+/// Holds one bus and gives up on a program that does not answer in time.
+struct Link {
+    bus own busservice.Bus
+    held own collections.Queue<own dbus.Message>
+
+    fn Descriptor(self) i32 { self.bus.Descriptor() }
+
+    fn Waiting(self) bool { !self.held.IsEmpty() || self.bus.Pending() }
+
+    /// Sends a message without waiting for an answer.
+    fn Send(&self, $message own dbus.Message) bool {
+        match self.bus.Send($message) {
+            Ok(_): true
+            Err(_): false
+        }
+    }
+
+    /// Calls a method and returns the arguments of its answer, or nothing when it fails or is late.
+    fn Call(&self, $message own dbus.Message, milliseconds i64) Option<gvariant.Variant> {
+        const serial = self.bus.Send($message) else { return .None }
+        const ends = clock() + milliseconds
+        while true {
+            const left = ends - clock()
+            if left <= 0 return .None
+            const wake = self.bus.Idle(left)
+            if wake.Ended return .None
+            if !wake.Arrived continue
+            const arrived = self.bus.Next() else { return .None }
+            if arrived.ReplySerial == serial {
+                if !arrived.IsReturn() return .None
+                return Arguments(arrived)
+            }
+            self.held.Enqueue($arrived)
+        }
+        .None
+    }
+
+    /// Returns the next message that has already arrived, or nothing.
+    fn Take(&self) Option<own dbus.Message> {
+        if !self.held.IsEmpty() return self.held.Dequeue()
+        const wake = self.bus.Idle(0)
+        if !wake.Arrived return .None
+        const arrived = self.bus.Next() else { return .None }
+        .Some(arrived)
+    }
+}
+
+/// Connects to the bus on a socket.
+fn Open(path String) Option<own Link> {
+    const opened = busservice.Connect(path) else { return .None }
+    .Some(own Link { bus = $opened held = collections.NewQueue<own dbus.Message>() })
+}
+
+/// Returns the arguments of a message as a tuple.
+fn Arguments(message dbus.Message) Option<gvariant.Variant> {
+    if message.Signature == "" return .Some(gvariant.Unit())
+    const found = message.Arguments() else { return .None }
+    var decoder = found
+    const values = dbus.DecodeArguments(&decoder, message.Signature)
+    if decoder.Failed() return .None
+    .Some(values)
+}
+
+/// Builds a method call from its arguments.
+fn Request(
+    destination String,
+    path String,
+    interface String,
+    member String,
+    values gvariant.Variant
+) own dbus.Message {
+    var message = dbus.NewMethodCall(destination, path, interface, member)
+    if values.Len() == 0 return message
+    const made = dbus.NewEncoder() else { return message }
+    var encoder = made
+    const signature = dbus.EncodeArguments(&encoder, values)
+    // FCS4001: a call with wrong arguments is refused by its receiver.
+    discard message.SetArguments(signature, $encoder)
+    message
+}
+
+/// Returns a tuple of one value.
+fn One(value gvariant.Variant) gvariant.Variant {
+    var tuple = gvariant.NewTuple()
+    tuple.Add(value)
+    tuple.Tuple()
+}
+
+/// Returns a tuple of two values.
+fn Two(first gvariant.Variant, second gvariant.Variant) gvariant.Variant {
+    var tuple = gvariant.NewTuple()
+    tuple.Add(first)
+    tuple.Add(second)
+    tuple.Tuple()
+}
+
+fn clock() i64 {
+    const now = i64.From(time.MonotonicNow().Nanoseconds() / 1000000) else { return 0 }
+    now
+}

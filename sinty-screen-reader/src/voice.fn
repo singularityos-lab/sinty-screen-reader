@@ -1,0 +1,62 @@
+package main
+
+import gvariant
+import sinty.screenreader as reading
+import sit.gio as gio
+import std.text
+
+/// Speaks through the speech service and knows the options of the reader.
+struct Voice {
+    settings gio.Settings
+
+    fn Verbosity(self) reading.Verbosity { reading.VerbosityOf(self.settings.GetString("verbosity")) }
+
+    fn Punctuation(self) reading.Punctuation { reading.PunctuationOf(self.settings.GetString("punctuation")) }
+
+    fn EchoesCharacters(self) bool { self.settings.GetBoolean("character-echo") }
+
+    fn EchoesWords(self) bool { self.settings.GetBoolean("word-echo") }
+
+    /// Silences the reader.
+    fn Stop(self, &session Link) void {
+        // FCS4001: a speech service that is gone is already silent.
+        discard session.Send(Request(speechName(), speechPath(), speechName(), "Stop", gvariant.Unit()))
+    }
+
+    /// Says a sentence after silencing the one before.
+    fn Say(self, &session Link, sentence String) void {
+        if sentence == "" return
+        self.Stop(&session)
+        self.Follow(&session, sentence)
+    }
+
+    /// Says a sentence after the ones already waiting.
+    fn Follow(self, &session Link, sentence String) void {
+        if sentence == "" return
+        var values = gvariant.NewTuple()
+        values.Add(gvariant.String(reading.Spell(sentence, self.Punctuation())))
+        values.Add(gvariant.String(""))
+        values.Add(gvariant.Double(0.0))
+        values.Add(gvariant.Double(0.0))
+        // FCS4001: without a speech service there is nobody to tell.
+        discard session.Send(Request(speechName(), speechPath(), speechName(), "Speak", values.Tuple()))
+    }
+
+    /// Says one character by its name.
+    fn SayCharacter(self, &session Link, value String) void {
+        self.Stop(&session)
+        var values = gvariant.NewTuple()
+        values.Add(gvariant.String(reading.CharacterName(value)))
+        values.Add(gvariant.String(""))
+        values.Add(gvariant.Double(0.0))
+        values.Add(gvariant.Double(0.0))
+        // FCS4001: without a speech service there is nobody to tell.
+        discard session.Send(Request(speechName(), speechPath(), speechName(), "Speak", values.Tuple()))
+    }
+}
+
+fn speechName() String { "dev.sinty.Speech1" }
+
+fn speechPath() String { "/dev/sinty/Speech1" }
+
+fn NewVoice() Voice { Voice { settings = gio.NewSettings("dev.sinty.screen-reader") } }

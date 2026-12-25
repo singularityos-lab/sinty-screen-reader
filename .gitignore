@@ -1,0 +1,6 @@
+/build/
+/.foundation/
+**/.foundation/
+
+.DS_Store
+*.swp

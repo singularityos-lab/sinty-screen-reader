@@ -1,0 +1,31 @@
+package sinty.screenreader
+
+/// Holds the accessibility states of a control, as the two words the bus carries.
+struct States {
+    Low u32
+    High u32
+
+    /// Reports whether a state, by its number, is on.
+    fn Has(self, state u32) bool {
+        if state < 32 return ((self.Low >> state) & 1) == 1
+        ((self.High >> (state - 32)) & 1) == 1
+    }
+
+    fn Checked(self) bool { self.Has(4) }
+
+    fn Expandable(self) bool { self.Has(9) }
+
+    fn Expanded(self) bool { self.Has(10) }
+
+    fn Pressed(self) bool { self.Has(20) }
+
+    fn Selected(self) bool { self.Has(23) }
+
+    fn Sensitive(self) bool { self.Has(24) }
+
+    fn Mixed(self) bool { self.Has(32) }
+
+    fn Required(self) bool { self.Has(33) }
+
+    fn Invalid(self) bool { self.Has(36) }
+}

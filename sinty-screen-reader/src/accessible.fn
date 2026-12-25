@@ -1,0 +1,205 @@
+package main
+
+import gvariant
+import sinty.screenreader as reading
+import std.text
+import texts
+
+/// Names a control on the accessibility bus.
+struct Object {
+    Bus String
+    Path String
+
+    fn Is(self, other Object) bool { self.Bus == other.Bus && self.Path == other.Path }
+
+    fn Copy(self) Object { Object { Bus = text.Copy(self.Bus) Path = text.Copy(self.Path) } }
+
+    fn IsNothing(self) bool { self.Bus == "" || text.EndsWith(self.Path, "/null") }
+}
+
+fn NoObject() Object { Object { Bus = "" Path = "" } }
+
+fn accessible() String { "org.a11y.atspi.Accessible" }
+
+fn textInterface() String { "org.a11y.atspi.Text" }
+
+fn patience() i64 { 700 }
+
+fn ask(&link Link, object Object, interface String, member String, values gvariant.Variant) Option<gvariant.Variant> {
+    link.Call(Request(object.Bus, object.Path, interface, member, values), patience())
+}
+
+fn property(&link Link, object Object, interface String, name String) Option<gvariant.Variant> {
+    const answer = ask(&link, object, "org.freedesktop.DBus.Properties", "Get",
+        Two(gvariant.String(interface), gvariant.String(name))) else { return .None }
+    if !answer.Is("(v)") return .None
+    .Some(answer.Child(0).Child(0))
+}
+
+fn textProperty(&link Link, object Object, name String) String {
+    const found = property(&link, object, accessible(), name) else { return "" }
+    if !found.Is("s") return ""
+    texts.Trim(found.Text())
+}
+
+fn realProperty(&link Link, object Object, name String) f64 {
+    const found = property(&link, object, "org.a11y.atspi.Value", name) else { return 0.0 }
+    if !found.Is("d") return 0.0
+    found.Double()
+}
+
+fn intProperty(&link Link, object Object, interface String, name String) i32 {
+    const found = property(&link, object, interface, name) else { return 0 }
+    if !found.Is("i") return 0
+    const value = i32.From(found.Signed()) else { return 0 }
+    value
+}
+
+/// Returns the role of a control, or zero.
+fn RoleOf(&link Link, object Object) u32 {
+    const answer = ask(&link, object, accessible(), "GetRole", gvariant.Unit()) else { return 0 }
+    if !answer.Is("(u)") return 0
+    const role = u32.From(answer.Child(0).Unsigned()) else { return 0 }
+    role
+}
+
+/// Returns the states of a control.
+fn StatesOf(&link Link, object Object) reading.States {
+    const none = reading.States { Low = 0 High = 0 }
+    const answer = ask(&link, object, accessible(), "GetState", gvariant.Unit()) else { return none }
+    if !answer.Is("(au)") return none
+    const words = answer.Child(0)
+    if words.Len() < 2 return none
+    const low = u32.From(words.Child(0).Unsigned()) else { return none }
+    const high = u32.From(words.Child(1).Unsigned()) else { return none }
+    reading.States { Low = low High = high }
+}
+
+fn objectAt(list gvariant.Variant, at u64) Object {
+    const item = list.Child(at)
+    Object { Bus = item.Child(0).Text() Path = item.Child(1).Text() }
+}
+
+/// Joins the texts inside a control that has no name of its own, such as a row.
+fn InnerText(&link Link, object Object, depth i32, &budget i32) String {
+    if depth <= 0 || budget <= 0 return ""
+    const answer = ask(&link, object, accessible(), "GetChildren", gvariant.Unit()) else { return "" }
+    if !answer.Is("(a(so))") return ""
+    const children = answer.Child(0)
+    var parts = texts.NewList()
+    var at u64 = 0
+    while at < children.Len() && budget > 0 {
+        budget -= 1
+        const child = objectAt(children, at)
+        const name = textProperty(&link, child, "Name")
+        const inner = if name != "" { name } else { InnerText(&link, child, depth - 1, &budget) }
+        if inner != "" { parts.Append(text.Copy(inner)) }
+        at += 1
+    }
+    texts.Join(parts, ", ")
+}
+
+/// Returns the text of an entry around the caret, or all of it when it is a single line.
+fn LineAt(&link Link, object Object, offset i32) Piece { textAt(&link, object, offset, 3) }
+
+/// Holds a part of a text and where it stands.
+struct Piece {
+    Text String
+    Start i32
+    End i32
+}
+
+fn textAt(&link Link, object Object, offset i32, granularity u32) Piece {
+    const nothing = Piece { Text = "" Start = -1 End = -1 }
+    const answer = ask(&link, object, textInterface(), "GetStringAtOffset",
+        Two(gvariant.Int32(offset), gvariant.Uint32(granularity))) else { return nothing }
+    if !answer.Is("(sii)") return nothing
+    const start = i32.From(answer.Child(1).Signed()) else { return nothing }
+    const end = i32.From(answer.Child(2).Signed()) else { return nothing }
+    Piece { Text = answer.Child(0).Text() Start = start End = end }
+}
+
+/// Returns a run of the text of a control.
+fn TextBetween(&link Link, object Object, start i32, end i32) String {
+    const answer = ask(&link, object, textInterface(), "GetText",
+        Two(gvariant.Int32(start), gvariant.Int32(end))) else { return "" }
+    if !answer.Is("(s)") return ""
+    answer.Child(0).Text()
+}
+
+/// Returns where the caret of a text stands.
+fn CaretOf(&link Link, object Object) i32 { intProperty(&link, object, textInterface(), "CaretOffset") }
+
+/// Returns the value of a scale as it is spoken.
+fn ScaleOf(&link Link, object Object) String {
+    const shown = property(&link, object, "org.a11y.atspi.Value", "Text")
+    match shown {
+        Some(value): { if value.Is("s") && value.Text() != "" return value.Text() }
+        None: {}
+    }
+    const least = realProperty(&link, object, "MinimumValue")
+    const most = realProperty(&link, object, "MaximumValue")
+    reading.Percent(realProperty(&link, object, "CurrentValue"), least, most)
+}
+
+/// Reads everything the reader says about a control.
+fn Inspect(&link Link, object Object, verbosity reading.Verbosity) reading.Control {
+    const role = RoleOf(&link, object)
+    const states = StatesOf(&link, object)
+    var name = textProperty(&link, object, "Name")
+    var content = ""
+    if reading.IsScale(role) {
+        content = ScaleOf(&link, object)
+    }
+    if reading.IsEntry(role) && !reading.IsSecret(role) {
+        const caret = CaretOf(&link, object)
+        content = texts.Trim(LineAt(&link, object, caret).Text)
+    }
+    if name == "" && !reading.IsEntry(role) {
+        var budget = 24
+        name = InnerText(&link, object, 5, &budget)
+    }
+    var position = 0
+    var siblings = 0
+    match verbosity {
+        Brief: {}
+        Verbose: {
+            if reading.IsItem(role) {
+                const answer = ask(&link, object, accessible(), "GetIndexInParent", gvariant.Unit())
+                match answer {
+                    Some(found): {
+                        if found.Is("(i)") {
+                            position = match i32.From(found.Child(0).Signed()) { Ok(at): at + 1 Err(_): 0 }
+                        }
+                    }
+                    None: {}
+                }
+                const parent = parentOf(&link, object)
+                siblings = intProperty(&link, parent, accessible(), "ChildCount")
+            }
+        }
+    }
+    reading.Control {
+        Name = name Description = textProperty(&link, object, "Description") Role = role States = states
+        Content = content Position = position Siblings = siblings
+    }
+}
+
+fn parentOf(&link Link, object Object) Object {
+    const found = property(&link, object, accessible(), "Parent") else { return NoObject() }
+    if !found.Is("(so)") return NoObject()
+    Object { Bus = found.Child(0).Text() Path = found.Child(1).Text() }
+}
+
+/// Returns the window that holds a control.
+fn WindowOf(&link Link, object Object) Object {
+    var here = object.Copy()
+    var steps = 0
+    while steps < 60 {
+        const parent = parentOf(&link, here)
+        if parent.IsNothing() || text.EndsWith(parent.Path, "/accessible/root") return here
+        here = parent.Copy()
+        steps += 1
+    }
+    here
+}

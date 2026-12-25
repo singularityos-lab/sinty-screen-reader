@@ -1,0 +1,119 @@
+package sinty.screenreader
+
+import std.text
+import texts
+
+/// Tells which symbols inside a sentence are spoken by name.
+enum Punctuation {
+    None
+    Some
+    Most
+    All
+}
+
+/// Reads a punctuation level from its settings value.
+fn PunctuationOf(value String) Punctuation {
+    if value == "all" return .All
+    if value == "some" return .Some
+    if value == "none" return .None
+    .Most
+}
+
+fn symbolName(code u64) String {
+    if code == 32 return tr("space")
+    if code == 10 return tr("new line")
+    if code == 9 return tr("tab key")
+    if code == 46 return tr("dot")
+    if code == 44 return tr("comma")
+    if code == 59 return tr("semicolon")
+    if code == 58 return tr("colon")
+    if code == 33 return tr("exclamation mark")
+    if code == 63 return tr("question mark")
+    if code == 39 return tr("apostrophe")
+    if code == 34 return tr("quote")
+    if code == 96 return tr("backtick")
+    if code == 40 return tr("left parenthesis")
+    if code == 41 return tr("right parenthesis")
+    if code == 91 return tr("left bracket")
+    if code == 93 return tr("right bracket")
+    if code == 123 return tr("left brace")
+    if code == 125 return tr("right brace")
+    if code == 60 return tr("less than")
+    if code == 62 return tr("greater than")
+    if code == 47 return tr("slash")
+    if code == 92 return tr("backslash")
+    if code == 124 return tr("vertical bar")
+    if code == 45 return tr("dash")
+    if code == 95 return tr("underscore")
+    if code == 43 return tr("plus")
+    if code == 61 return tr("equals")
+    if code == 42 return tr("star")
+    if code == 38 return tr("and")
+    if code == 37 return tr("percent")
+    if code == 36 return tr("dollar")
+    if code == 35 return tr("number sign")
+    if code == 64 return tr("at")
+    if code == 94 return tr("caret")
+    if code == 126 return tr("tilde")
+    ""
+}
+
+/// Returns how a single character is spoken.
+fn CharacterName(value String) String {
+    if text.ByteLen(value) == 1 {
+        const code = text.ByteAt(value, 0) else { return "" }
+        const named = symbolName(code)
+        if named != "" return named
+        if code >= 65 && code <= 90 return tr("capital") + " " + value
+    }
+    text.Copy(value)
+}
+
+fn spokenAt(level Punctuation, value String) bool {
+    match level {
+        None: false
+        Some: text.Contains("/\\|_+=*&%$#@^~<>", value)
+        Most: text.Contains("/\\|_+=*&%$#@^~<>()[]{}\"`", value)
+        All: text.Contains("/\\|_+=*&%$#@^~<>()[]{}\"`.,;:!?'-", value)
+    }
+}
+
+/// Spells the symbols of a sentence out at a punctuation level.
+fn Spell(sentence String, level Punctuation) String {
+    const size = text.ByteLen(sentence)
+    var out = ""
+    var kept u64 = 0
+    var at u64 = 0
+    while at < size {
+        const code = text.ByteAt(sentence, at) else { return out }
+        if code > 32 && code < 127 {
+            const value = texts.Slice(sentence, at, at + 1)
+            if spokenAt(level, value) {
+                out += texts.Slice(sentence, kept, at) + " " + symbolName(code) + " "
+                kept = at + 1
+            }
+        }
+        at += 1
+    }
+    out + texts.Slice(sentence, kept, size)
+}
+
+/// Returns the last word of a text, for echoing the word a space or a symbol has just ended.
+fn LastWord(value String) String {
+    var end = text.ByteLen(value)
+    while end > 0 && !wordByte(value, end - 1) { end -= 1 }
+    var start = end
+    while start > 0 && wordByte(value, start - 1) { start -= 1 }
+    texts.Slice(value, start, end)
+}
+
+fn wordByte(value String, at u64) bool {
+    const code = text.ByteAt(value, at) else { return false }
+    code >= 128 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 39
+}
+
+/// Reports whether a typed text ends the word before it.
+fn EndsWord(value String) bool {
+    const size = text.ByteLen(value)
+    size > 0 && !wordByte(value, size - 1)
+}

@@ -1,0 +1,8 @@
+format foundation.lock/v1
+root sinty.screenreader 0.1.0
+target linux
+package sinty.i18n 0.1.7 sha256:ba3a5358932fc81c9093c16ab95eeeff263ca26f9ed57f8d0e58b2ce0809bc79 registry foundation
+package texts 0.1.15 sha256:961d67d441c18041d282dbe616d643eba360eaa2ec1671c8c41671858d9e9abe registry foundation
+edge sinty.i18n texts
+edge sinty.screenreader sinty.i18n
+edge sinty.screenreader texts

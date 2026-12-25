@@ -1,0 +1,91 @@
+package sinty.screenreader
+
+import sinty.i18n
+import std.text
+import texts
+
+/// Tells how much is said about a control.
+enum Verbosity {
+    Brief
+    Verbose
+}
+
+/// Reads a detail level from its settings value.
+fn VerbosityOf(value String) Verbosity {
+    if value == "brief" return .Brief
+    .Verbose
+}
+
+/// Describes a control as the reader found it.
+struct Control {
+    Name String
+    Description String
+    Role u32
+    States States
+    /// Holds the text or the value it contains, or nothing.
+    Content String
+    /// Counts its position among its siblings from one, or zero.
+    Position i32
+    Siblings i32
+}
+
+fn add(&parts texts.List, value String) void {
+    if value != "" { parts.Append(text.Copy(value)) }
+}
+
+/// Returns what a change of checked, pressed, expanded or selected is called.
+fn StateName(role u32, states States) String {
+    if role == 7 || role == 8 || role == 44 || role == 45 {
+        if states.Mixed() return tr("partially checked")
+        return if states.Checked() { tr("checked") } else { tr("not checked") }
+    }
+    if role == 130 return if states.Checked() { tr("on") } else { tr("off") }
+    if role == 62 return if states.Pressed() || states.Checked() { tr("pressed") } else { tr("not pressed") }
+    if states.Expandable() return if states.Expanded() { tr("expanded") } else { tr("collapsed") }
+    ""
+}
+
+/// Returns the sentence spoken when a control receives the focus.
+fn Describe(control Control, verbosity Verbosity) String {
+    var parts = texts.NewList()
+    add(&parts, control.Name)
+    add(&parts, RoleName(control.Role))
+    add(&parts, StateName(control.Role, control.States))
+    if control.Content != "" && control.Content != control.Name { add(&parts, control.Content) }
+    if control.States.Required() { add(&parts, tr("required")) }
+    if control.States.Invalid() { add(&parts, tr("not valid")) }
+    if !control.States.Sensitive() { add(&parts, tr("unavailable")) }
+    match verbosity {
+        Brief: {}
+        Verbose: {
+            if IsItem(control.Role) && control.Position > 0 && control.Siblings > 1 {
+                add(&parts, i18n.Fill2(tr("%d of %d"), numberText(control.Position), numberText(control.Siblings)))
+            }
+            if control.Description != control.Name { add(&parts, control.Description) }
+        }
+    }
+    texts.Join(parts, ", ")
+}
+
+fn numberText(value i32) String {
+    var rest = value
+    if rest <= 0 return "0"
+    var out = ""
+    while rest > 0 {
+        const digit = u64.From(rest % 10) else { return out }
+        out = texts.Slice("0123456789", digit, digit + 1) + out
+        rest = rest / 10
+    }
+    out
+}
+
+/// Returns a value on a scale as a percentage.
+fn Percent(value f64, least f64, most f64) String {
+    if most <= least return ""
+    const share = (value - least) / (most - least) * 100.0 + 0.5
+    if share < 0.0 return i18n.Fill1(tr("%d percent"), "0")
+    if share > 1000.0 return ""
+    var whole = 0
+    while f64.From(whole + 1) <= share { whole += 1 }
+    i18n.Fill1(tr("%d percent"), numberText(whole))
+}

@@ -1,0 +1,70 @@
+package main
+
+import dbus
+import gvariant
+import sinty.i18n
+import sinty.screenreader as reading
+import std.io
+
+fn fail(reason String) i32 {
+    // FCS4001: nothing can be done about a standard error that is closed.
+    discard io.WriteStderrText("sinty-screen-reader: " + reason + "\n")
+    1
+}
+
+fn setStatus(&session Link, name String, on bool) void {
+    var values = gvariant.NewTuple()
+    values.Add(gvariant.String("org.a11y.Status"))
+    values.Add(gvariant.String(name))
+    values.Add(gvariant.Wrap(gvariant.Bool(on)))
+    // FCS4001: programs that miss the hint still answer the reader.
+    discard session.Call(Request("org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Set", values.Tuple()), 3000)
+}
+
+fn listen(&access Link, event String, rule String) void {
+    // FCS4001: an event that cannot be followed leaves the others.
+    discard access.Call(Request("org.a11y.atspi.Registry", "/org/a11y/atspi/registry", "org.a11y.atspi.Registry",
+        "RegisterEvent", One(gvariant.String(event))), 3000)
+    // FCS4001: an event that cannot be followed leaves the others.
+    discard access.Call(Request("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch",
+        One(gvariant.String("type='signal'," + rule))), 3000)
+}
+
+fn follow(&access Link) void {
+    const object = "interface='org.a11y.atspi.Event.Object',member="
+    listen(&access, "object:state-changed:", object + "'StateChanged'")
+    listen(&access, "object:text-caret-moved", object + "'TextCaretMoved'")
+    listen(&access, "object:text-changed:", object + "'TextChanged'")
+    listen(&access, "object:property-change:accessible-value", object + "'PropertyChange'")
+    listen(&access, "object:property-change:accessible-name", object + "'PropertyChange'")
+    listen(&access, "object:active-descendant-changed", object + "'ActiveDescendantChanged'")
+    listen(&access, "object:announcement", object + "'Announcement'")
+    listen(&access, "window:activate", "interface='org.a11y.atspi.Event.Window',member='Activate'")
+}
+
+fn main(args [String]) i32 {
+    i18n.SetLocale(reading.Domain(), i18n.ProgramLocaleDirectory())
+    const path = dbus.SessionBusPath() else { return fail("there is no session bus") }
+    const opened = Open(path) else { return fail("the session bus does not answer") }
+    var session = opened
+    if !session.bus.HoldTermination() return fail("cannot hold the termination signals")
+    const owned = session.Call(Request("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+        Two(gvariant.String("dev.sinty.ScreenReader1"), gvariant.Uint32(4))), 3000) else { return fail("the session bus refused the name") }
+    if !owned.Is("(u)") || owned.Child(0).Unsigned() != 1 return fail("already running")
+    const answer = session.Call(Request("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", gvariant.Unit()), 10000)
+    const address = answer else { return fail("the accessibility bus is not available") }
+    const socket = dbus.SessionBusPathFrom(address.Child(0).Text(), "") else { return fail("the accessibility bus has no address") }
+    const reached = Open(socket) else { return fail("the accessibility bus does not answer") }
+    var access = reached
+    if !session.bus.Watch(access.Descriptor(), 16) return fail("cannot wait for the accessibility bus")
+    setStatus(&session, "IsEnabled", true)
+    setStatus(&session, "ScreenReaderEnabled", true)
+    follow(&access)
+    var reader = own Reader {
+        session = $session access = $access voice = NewVoice() focus = NoObject() role = 0 window = NoObject()
+        pending = .None caret = 0 line = -1 typed = -1
+    }
+    const code = reader.Run()
+    setStatus(&reader.session, "ScreenReaderEnabled", false)
+    code
+}
