@@ -47,11 +47,11 @@ For example:
 
 ## Build
 
-Foundation 1.7 and gettext are needed.
+Foundation 1.7, Meson and gettext are needed.
 
-    make
-    make test
-    sudo make install
+    meson setup build --prefix=/usr
+    meson install -C build
+    foundation test .
 
 `core` holds what is said and is tested on its own. `sinty-screen-reader`
 follows the accessibility bus and speaks.

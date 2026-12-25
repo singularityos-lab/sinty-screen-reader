@@ -7,19 +7,20 @@ Thanks for your interest in contributing!
 ```bash
 git clone https://github.com/singularityos-lab/sinty-screen-reader
 cd sinty-screen-reader
-make build
-make test
-make check
+foundation build . -o build
+foundation test .
+foundationc format --check core
+foundationc lint core
 ```
 
 The build needs the [Foundation SDK](https://github.com/mirkobrombin/foundation-lang/releases);
-`make check` runs the formatter check and the linter of the
+the last two commands are the formatter check and the linter of the
 [Foundation Code Standard](https://github.com/mirkobrombin/foundation-lang/blob/v1.0.0/docs/foundation-code-standard.md),
 which must report nothing.
 
 ## Guidelines
 
-- Keep changes additive and tested. the reader speaks what is on the screen, so it must never
+- Keep changes additive and tested. The reader speaks what is on the screen, so it must never
   say the contents of a password field. Prefer small, verifiable commits over large rewrites.
 - Match the surrounding style. Comments explain WHY, not WHAT.
 - By submitting a contribution you agree to the [CLA](CLA.md).
