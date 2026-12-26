@@ -1,6 +1,6 @@
 # sinty-screen-reader
 
-The screen reader of Singularity Desktop. It speaks the control in focus, the
+The screen reader of Sinty Desktop. It speaks the control in focus, the
 window in front, what is typed and where the caret moves, in every program that
 speaks AT-SPI: sit, GTK, Qt, Firefox and Chromium.
 
