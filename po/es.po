@@ -1,0 +1,295 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: sinty-screen-reader\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%d of %d"
+msgstr "%d de %d"
+
+#, c-format
+msgid "%d percent"
+msgstr "%d por ciento"
+
+msgid "Screen reader off"
+msgstr "Lector de pantalla desactivado"
+
+msgid "Screen reader on"
+msgstr "Lector de pantalla activado"
+
+msgid "alert"
+msgstr "aviso"
+
+msgid "and"
+msgstr "y comercial"
+
+msgid "apostrophe"
+msgstr "apóstrofo"
+
+msgid "at"
+msgstr "arroba"
+
+msgid "backslash"
+msgstr "barra invertida"
+
+msgid "backtick"
+msgstr "acento grave"
+
+msgid "blank"
+msgstr "línea vacía"
+
+msgid "button"
+msgstr "botón"
+
+msgid "calendar"
+msgstr "calendario"
+
+msgid "capital"
+msgstr "mayúscula"
+
+msgid "caret"
+msgstr "acento circunflejo"
+
+msgid "check box"
+msgstr "casilla de verificación"
+
+msgid "check menu item"
+msgstr "elemento de menú con marca"
+
+msgid "checked"
+msgstr "marcada"
+
+msgid "collapsed"
+msgstr "contraído"
+
+msgid "colon"
+msgstr "dos puntos"
+
+msgid "color chooser"
+msgstr "selector de color"
+
+msgid "column header"
+msgstr "encabezado de columna"
+
+msgid "combo box"
+msgstr "cuadro combinado"
+
+msgid "comma"
+msgstr "coma"
+
+msgid "dash"
+msgstr "guion"
+
+msgid "date editor"
+msgstr "campo de fecha"
+
+msgid "dial"
+msgstr "dial"
+
+msgid "dialog"
+msgstr "cuadro de diálogo"
+
+msgid "dollar"
+msgstr "dólar"
+
+msgid "dot"
+msgstr "punto"
+
+msgid "equals"
+msgstr "igual"
+
+msgid "exclamation mark"
+msgstr "signo de exclamación"
+
+msgid "expanded"
+msgstr "expandido"
+
+msgid "file chooser"
+msgstr "selector de archivos"
+
+msgid "greater than"
+msgstr "mayor que"
+
+msgid "heading"
+msgstr "encabezado"
+
+msgid "icon"
+msgstr "icono"
+
+msgid "image"
+msgstr "imagen"
+
+msgid "left brace"
+msgstr "abrir llave"
+
+msgid "left bracket"
+msgstr "abrir corchete"
+
+msgid "left parenthesis"
+msgstr "abrir paréntesis"
+
+msgid "less than"
+msgstr "menor que"
+
+msgid "level bar"
+msgstr "indicador de nivel"
+
+msgid "link"
+msgstr "enlace"
+
+msgid "list"
+msgstr "lista"
+
+msgid "menu"
+msgstr "menú"
+
+msgid "menu bar"
+msgstr "barra de menús"
+
+msgid "menu button"
+msgstr "botón de menú"
+
+msgid "menu item"
+msgstr "elemento de menú"
+
+msgid "new line"
+msgstr "nueva línea"
+
+msgid "not checked"
+msgstr "sin marcar"
+
+msgid "not pressed"
+msgstr "sin pulsar"
+
+msgid "not valid"
+msgstr "no válido"
+
+msgid "notification"
+msgstr "notificación"
+
+msgid "number sign"
+msgstr "almohadilla"
+
+msgid "off"
+msgstr "desactivado"
+
+msgid "on"
+msgstr "activado"
+
+msgid "partially checked"
+msgstr "marcada en parte"
+
+msgid "password"
+msgstr "contraseña"
+
+msgid "percent"
+msgstr "por ciento"
+
+msgid "plus"
+msgstr "más"
+
+msgid "pressed"
+msgstr "pulsado"
+
+msgid "progress bar"
+msgstr "barra de progreso"
+
+msgid "question mark"
+msgstr "signo de interrogación"
+
+msgid "quote"
+msgstr "comillas"
+
+msgid "radio button"
+msgstr "botón de opción"
+
+msgid "radio menu item"
+msgstr "elemento de menú de opción"
+
+msgid "required"
+msgstr "obligatorio"
+
+msgid "right brace"
+msgstr "cerrar llave"
+
+msgid "right bracket"
+msgstr "cerrar corchete"
+
+msgid "right parenthesis"
+msgstr "cerrar paréntesis"
+
+msgid "row header"
+msgstr "encabezado de fila"
+
+msgid "semicolon"
+msgstr "punto y coma"
+
+msgid "slash"
+msgstr "barra"
+
+msgid "slider"
+msgstr "control deslizante"
+
+msgid "space"
+msgstr "espacio"
+
+msgid "spin button"
+msgstr "campo numérico"
+
+msgid "star"
+msgstr "asterisco"
+
+msgid "switch"
+msgstr "interruptor"
+
+msgid "tab"
+msgstr "pestaña"
+
+msgid "tab key"
+msgstr "tabulador"
+
+msgid "tab list"
+msgstr "lista de pestañas"
+
+msgid "table"
+msgstr "tabla"
+
+msgid "terminal"
+msgstr "terminal"
+
+msgid "text"
+msgstr "texto"
+
+msgid "tilde"
+msgstr "virgulilla"
+
+msgid "toggle button"
+msgstr "botón de dos estados"
+
+msgid "tool bar"
+msgstr "barra de herramientas"
+
+msgid "tool tip"
+msgstr "información emergente"
+
+msgid "tree"
+msgstr "árbol"
+
+msgid "tree item"
+msgstr "elemento del árbol"
+
+msgid "unavailable"
+msgstr "no disponible"
+
+msgid "underscore"
+msgstr "guion bajo"
+
+msgid "vertical bar"
+msgstr "barra vertical"
+
+msgid "window"
+msgstr "ventana"

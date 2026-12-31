@@ -24,7 +24,7 @@ msgid "alert"
 msgstr "avviso"
 
 msgid "and"
-msgstr "e"
+msgstr "e commerciale"
 
 msgid "apostrophe"
 msgstr "apostrofo"
